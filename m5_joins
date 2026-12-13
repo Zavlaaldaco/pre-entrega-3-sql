@@ -1,0 +1,82 @@
+USE ventas_tech_db;
+-- Consulta 1: Vista base del proyecto (INNER JOIN)
+-- Proposito: Consolidar las ventas con informacion de clientes,
+-- productos y categorias para su posterior analisis en Power BI
+SELECT
+    v.id_venta,
+    v.fecha_venta,
+    c.id_cliente,
+    c.nombre AS nombre_cliente,
+    c.ciudad,
+    p.id_producto,
+    p.nombre_producto,
+    cat.nombre_categoria,
+    v.cantidad,
+    v.precio_unitario,
+    (v.cantidad * v.precio_unitario) AS total_venta
+FROM ventas v
+INNER JOIN clientes c
+    ON v.id_cliente = c.id_cliente
+INNER JOIN productos p
+   ON v.id_producto = p.id_producto
+INNER JOIN categorias cat
+    ON p.id_categoria = cat.id_categoria
+ORDER BY v.fecha_venta ASC;
+-- Hallazgo: Se registraron 10 ventas por un total de $6,444.00.
+-- La consulta permite analizar las ventas por cliente, ciudad y categoria.
+
+-- Consulta 2: Clientes sin ventas (LEFT JOIN)
+-- Proposito: Identificar clientes registrados que no han
+-- realizado compras para detectar oportunidades comerciales.
+SELECT
+    c.nombre,
+    c.email,
+    c.fecha_registro
+FROM clientes c
+LEFT JOIN ventas v
+    ON c.id_cliente = v.id_cliente
+WHERE v.id_venta IS NULL;
+-- Hallazgo: Ninguno de los 5 clientes registrados se encuentra
+-- sin compras. Todos han realizado al menos una compra.
+
+-- Consulta 3: Productos sin ventas (LEFT JOIN)
+-- Proposito: Identificar productos del catalogo que no
+-- registran ventas para evaluar su desempeno comercial.
+SELECT
+    p.nombre_producto,
+    cat.nombre_categoria,
+    p.precio
+FROM productos p
+LEFT JOIN ventas v
+    ON p.id_producto = v.id_producto
+LEFT JOIN categorias cat
+    ON p.id_categoria = cat.id_categoria
+WHERE v.id_venta IS NULL;
+-- Hallazgo: Ninguno de los 6 productos del catalogo se encuentra
+-- sin ventas. Todos registran al menos una transaccion.
+
+-- Consulta 4: Consolidado por canal (UNION ALL)
+-- Proposito: Comparar el total vendido entre dos periodos
+-- utilizando UNION ALL y una columna de origen creada manualmente.
+
+SELECT
+    canal,
+    SUM(total_venta) AS total_por_canal
+FROM (
+    SELECT
+        'Primera quincena - Inicio' AS canal,
+        (cantidad * precio_unitario) AS total_venta
+    FROM ventas
+    WHERE fecha_venta BETWEEN '2024-03-05' AND '2024-03-10'
+    UNION ALL
+    SELECT
+        'Primera quincena - Cierre' AS canal,
+        (cantidad * precio_unitario) AS total_venta
+    FROM ventas
+    WHERE fecha_venta BETWEEN '2024-03-11' AND '2024-03-15'
+) AS consolidado
+GROUP BY canal
+ORDER BY canal;
+-- Hallazgo: El periodo del 5 al 10 de marzo genero $3,620.00,
+-- mientras que el periodo del 11 al 15 genero $2,824.00.
+-- El primer periodo concentro el mayor importe de ventas.
